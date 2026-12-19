@@ -1,0 +1,294 @@
+<!DOCTYPE html>
+<html lang="ko">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>위스키 시음 노트</title>
+<meta name="claude:search" content="위스키 시음 노트를 모아 보는 정적 웹사이트입니다. 증류소, 종류, 숙성연수, 도수, 캐스크와 함께 향·맛·피니시, 10점 만점 점수, 여섯 갈래 플레이버 레이더를 적어 둡니다. 호박색 띠와 카드 목록으로 된 테이스팅 저널이며 검색, 종류별 필터, 점수순 정렬을 지원합니다. Whisky tasting journal, tasting log.">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="canonical" href="https://whiskeydram.github.io/">
+<meta property="og:title" content="위스키 시음 노트">
+<meta property="og:url" content="https://whiskeydram.github.io/">
+<meta property="og:type" content="website">
+<meta name="description" content="위스키 시음 노트 모음: 향, 맛, 피니시와 10점 만점 점수">
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Nanum+Myeongjo:wght@800&family=IBM+Plex+Sans+KR:wght@400;600&display=swap">
+<style>
+:root{color-scheme:light dark;--bg:light-dark(#ffffff,#16100b);--ink:light-dark(#24160c,#f3e7d8);--mut:light-dark(#6e5a48,#b9a58f);--card:light-dark(#fbf5ec,#221911);--line:light-dark(#eadfcf,#3a2b1e);--amb:light-dark(#c46a17,#9c520f);--acc:light-dark(#9e1b32,#ff8090);--on:#fff8ee}
+:root[data-theme=light]{color-scheme:light}:root[data-theme=dark]{color-scheme:dark}
+*{box-sizing:border-box;min-width:0}
+html,body{margin:0}
+body{background:var(--bg);color:var(--ink);font:16px/1.55 "IBM Plex Sans KR",system-ui,sans-serif;overflow-x:clip}
+h1,h2,h3{font-family:"Nanum Myeongjo",serif;font-weight:800;line-height:1.1;margin:0}
+button,input,select,textarea{font:inherit;color:inherit}
+button{cursor:pointer;min-height:44px;border-radius:10px;border:1px solid var(--line);background:var(--card);padding:0 16px}
+button:focus-visible,input:focus-visible,select:focus-visible,textarea:focus-visible{outline:3px solid var(--acc);outline-offset:2px}
+.wrap{max-width:1240px;margin:0 auto;padding-inline:max(16px,4vw)}
+@media (prefers-reduced-motion:reduce){*,*::before,*::after{animation:none!important;transition:none!important}}
+</style>
+</head>
+<body>
+
+<style>
+header{background:var(--amb);color:var(--on);padding-block:28px 24px}
+header .top{display:flex;flex-wrap:wrap;gap:16px;align-items:end;justify-content:space-between}
+header h1{font-size:clamp(32px,6vw,48px)}
+header p{margin:6px 0 0;opacity:.85}
+#new{background:var(--on);color:#5a2c06;border:0;font-weight:600;padding:0 22px}
+.stats{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:12px;margin-top:22px}
+.stats div{border-top:2px solid rgba(255,248,238,.5);padding-top:8px}
+.stats b{display:block;font-family:"Nanum Myeongjo",serif;font-size:clamp(24px,5vw,36px);line-height:1.1;overflow-wrap:anywhere}
+.stats span{font-size:13px;opacity:.85}
+#stTop{font-size:clamp(14px,2.6vw,20px)!important;word-break:keep-all}
+</style>
+<header>
+  <div class="wrap">
+    <div class="top">
+      <div>
+        <h1>위스키 시음 노트</h1>
+        <p id="sub">마신 잔마다 남긴 향, 맛, 피니시와 점수. 카드를 누르면 전체 노트가 열려요.</p>
+      </div>
+      
+    </div>
+    <div class="stats">
+      <div><b id="stN">0</b><span>기록한 위스키</span></div>
+      <div><b id="stAvg">–</b><span>평균 점수</span></div>
+      <div><b id="stTop">–</b><span>최고 점수</span></div>
+    </div>
+  </div>
+</header>
+
+<style>
+.tools{position:sticky;top:0;z-index:2;background:var(--bg);border-bottom:1px solid var(--line);padding-block:12px}
+.tools .row{display:flex;flex-wrap:wrap;gap:10px}
+#q{flex:1 1 220px;min-height:44px;border:1px solid var(--line);border-radius:10px;background:var(--card);padding:0 14px;font-size:16px}
+#sort{min-height:44px;border:1px solid var(--line);border-radius:10px;background:var(--card);padding:0 10px;font-size:16px}
+.chips{display:flex;gap:8px;overflow-x:auto;margin-top:10px;padding-bottom:2px}
+.chips button{flex:none;border-radius:999px;min-height:38px;font-size:15px}
+.chips button[aria-pressed=true]{background:var(--ink);color:var(--bg);border-color:var(--ink)}
+@media(min-width:900px){.tools{position:sticky}}
+</style>
+<div class="tools">
+  <div class="wrap">
+    <div class="row">
+      <input id="q" type="search" placeholder="이름, 증류소, 향 메모로 검색" aria-label="검색">
+      <select id="sort" aria-label="정렬">
+        <option value="date">최근 시음순</option>
+        <option value="score">점수 높은순</option>
+        <option value="name">이름순</option>
+      </select>
+    </div>
+    <div class="chips" id="chips"></div>
+  </div>
+</div>
+
+<style>
+main{padding-block:20px 60px}
+#msg{color:var(--mut);margin:0 0 12px}
+#msg:empty{display:none}
+#list{display:grid;grid-template-columns:repeat(auto-fill,minmax(min(100%,320px),1fr));gap:14px}
+.card{display:grid;grid-template-columns:minmax(0,1fr) 92px;gap:10px;text-align:left;background:var(--card);border:1px solid var(--line);border-radius:16px;padding:16px;min-height:0;width:100%}
+.card h3{font-size:20px;margin-bottom:4px}
+.card .sub{color:var(--mut);font-size:14px}
+.card .sc{font-family:"Nanum Myeongjo",serif;font-weight:800;font-size:34px;color:var(--acc);line-height:1}
+.card .sc small{font-size:14px;color:var(--mut);font-family:"IBM Plex Sans KR",sans-serif;font-weight:400}
+.tier{font-size:13px;color:var(--mut);margin-top:4px}
+.card .note{grid-column:1/-1;margin:0;font-size:15px;display:-webkit-box;-webkit-line-clamp:2;-webkit-box-orient:vertical;overflow:hidden}
+.card .meta{grid-column:1/-1;display:flex;flex-wrap:wrap;gap:6px;font-size:13px;color:var(--mut)}
+.pill{border:1px solid var(--line);border-radius:999px;padding:1px 9px}
+.empty{text-align:center;padding:40px 16px;display:grid;justify-items:center;gap:10px}
+.empty svg{width:min(220px,60vw);height:auto}
+.empty h2{font-size:clamp(24px,4vw,32px)}
+.empty p{color:var(--mut);margin:0;max-width:34em}
+</style>
+<main class="wrap">
+  <p id="msg">노트를 불러오는 중…</p>
+  <div id="list"></div>
+  <div class="empty" id="empty" hidden>
+    <svg viewBox="0 0 200 240" aria-hidden="true">
+      <ellipse cx="100" cy="226" rx="70" ry="9" fill="var(--line)"/>
+      <path d="M62 20h76c0 40 26 62 26 104 0 38-26 58-64 58s-64-20-64-58c0-42 26-64 26-104z" fill="var(--card)" stroke="var(--mut)" stroke-width="3"/>
+      <path d="M41 128c4 30 26 46 59 46s55-16 59-46c-20 8-38 8-59 2s-39-8-59-2z" fill="var(--amb)"/>
+      <path d="M44 132c18-6 36-4 56 2s40 6 56-2" fill="none" stroke="#f3b264" stroke-width="3" opacity=".8"/>
+      <path d="M74 32c-4 30-20 50-22 86" fill="none" stroke="#fff" stroke-width="5" stroke-linecap="round" opacity=".55"/>
+      <path d="M90 182h20v20H90z" fill="var(--card)" stroke="var(--mut)" stroke-width="3"/>
+      <rect x="54" y="200" width="92" height="16" rx="8" fill="var(--card)" stroke="var(--mut)" stroke-width="3"/>
+    </svg>
+    <h2>아직 노트가 없어요</h2>
+    <p>notes.json에 노트를 추가하면 여기에 보여요.</p>
+    
+  </div>
+</main>
+
+<style>
+#rubric{background:var(--card);border-top:1px solid var(--line)}
+#rubric h2{font-size:clamp(26px,4vw,36px)}
+#rubric>div>p{color:var(--mut);margin:6px 0 20px;max-width:40em}
+#rub{list-style:none;margin:0;padding:0;display:grid;gap:2px}
+#rub li{display:grid;grid-template-columns:4.2em minmax(0,1fr) 90px;gap:12px;align-items:center;padding:10px 0;border-bottom:1px solid var(--line)}
+#rub b{font-family:"Nanum Myeongjo",serif;font-size:22px;color:var(--amb)}
+#rub li[data-t="10"] b,#rub li[data-t="9"] b,#rub li[data-t="8"] b{color:var(--acc)}
+#rub strong{display:block}
+#rub span{font-size:14px;color:var(--mut)}
+#rub .bar{height:10px;background:var(--line);border-radius:5px;overflow:hidden}
+#rub .bar i{display:block;height:100%;width:0;background:var(--amb)}
+#rub em{font-style:normal;font-size:13px;color:var(--mut)}
+@media(max-width:520px){#rub li{grid-template-columns:3.4em minmax(0,1fr) 60px}}
+</style>
+<section id="rubric" class="band" style="padding-block:clamp(28px,4vw,56px)">
+  <div class="wrap">
+    <h2>점수 기준</h2>
+    <p>10점 만점, 소수 둘째 자리까지 매깁니다. 오른쪽 막대는 지금까지 기록한 잔이 각 구간에 몇 개인지 보여줘요.</p>
+    <ul id="rub">
+      <li data-t="10"><b>10</b><div><strong>인생 위스키</strong><span>다른 모든 위스키를 재는 기준이 되는 잔.</span></div><div><div class="bar"><i></i></div><em></em></div></li>
+      <li data-t="9"><b>9</b><div><strong>탁월</strong><span>복합성, 균형, 여운 어디에도 흠이 없다. 가격을 떠나 또 마시고 싶다.</span></div><div><div class="bar"><i></i></div><em></em></div></li>
+      <li data-t="8"><b>8</b><div><strong>매우 좋음</strong><span>뚜렷한 개성에 복합성과 긴 피니시까지. 한 병 들일 가치가 있다.</span></div><div><div class="bar"><i></i></div><em></em></div></li>
+      <li data-t="7"><b>7</b><div><strong>좋음</strong><span>개성과 균형이 살아 있고 단점이 작다. 다시 마실 의향이 있다.</span></div><div><div class="bar"><i></i></div><em></em></div></li>
+      <li data-t="6"><b>6</b><div><strong>무난, 아쉬움</strong><span>마시기엔 괜찮지만 단점이 분명하거나 단조롭다.</span></div><div><div class="bar"><i></i></div><em></em></div></li>
+      <li data-t="5"><b>5</b><div><strong>실망</strong><span>분리수거장 냄새, 암모니아 같은 오프노트가 튀어 잔을 내려놓게 된다.</span></div><div><div class="bar"><i></i></div><em></em></div></li>
+      <li data-t="4"><b>4</b><div><strong>한 모금이 한계</strong><span>유산취나 인공적인 감기약 맛 때문에 두 번째 모금은 어렵다.</span></div><div><div class="bar"><i></i></div><em></em></div></li>
+      <li data-t="3"><b>3</b><div><strong>삼키기 힘듦</strong><span>공업용 알코올이나 부패한 이취로 반사적으로 뱉게 된다.</span></div><div><div class="bar"><i></i></div><em></em></div></li>
+      <li data-t="2"><b>2</b><div><strong>코에서 거부</strong><span>아세톤과 악취가 진동해 입에 대지도 못한다.</span></div><div><div class="bar"><i></i></div><em></em></div></li>
+      <li data-t="1"><b>1</b><div><strong>마실 수 없음</strong><span>위스키라 부르기 어려운 수준.</span></div><div><div class="bar"><i></i></div><em></em></div></li>
+    </ul>
+  </div>
+</section>
+
+<style>
+#ov{position:fixed;inset:0;z-index:10;background:rgba(20,12,6,.55);display:flex;justify-content:center;align-items:flex-start;overflow-y:auto;padding:24px 12px}
+#ov[hidden]{display:none}
+.sheet{background:var(--bg);border-radius:20px;width:100%;max-width:760px;padding:20px max(16px,3vw) 24px;box-shadow:0 20px 60px rgba(0,0,0,.35)}
+@media(max-width:600px){#ov{padding:0}.sheet{border-radius:0;min-height:100%}}
+.sh{display:flex;justify-content:space-between;align-items:center;gap:10px;margin-bottom:14px}
+.sh h2{font-size:clamp(24px,5vw,32px)}
+.grid{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:12px}
+.grid .full{grid-column:1/-1}
+@media(max-width:520px){.grid{grid-template-columns:minmax(0,1fr)}}
+label{display:grid;gap:4px;font-size:14px;color:var(--mut)}
+label input,label select,label textarea{font-size:16px;color:var(--ink);background:var(--card);border:1px solid var(--line);border-radius:10px;padding:10px 12px;min-height:44px}
+textarea{resize:vertical;min-height:80px}
+fieldset{border:1px solid var(--line);border-radius:14px;padding:12px 14px;margin:0}
+legend{padding:0 6px;font-weight:600}
+.flav{display:grid;grid-template-columns:minmax(0,1fr) 200px;gap:14px;align-items:center}
+@media(max-width:520px){.flav{grid-template-columns:minmax(0,1fr)}.flav svg{justify-self:center}}
+.sl{display:grid;grid-template-columns:6.5em minmax(0,1fr) 1.5em;align-items:center;gap:8px;font-size:15px;color:var(--ink)}
+.sl input{accent-color:var(--amb);min-height:32px;padding:0;background:none;border:0}
+.scorebox{display:grid;grid-template-columns:minmax(0,1fr) 110px;gap:12px;align-items:center}
+.scorebox input[type=range]{accent-color:var(--acc);padding:0;border:0;background:none}
+#f-scoren{font-family:"Nanum Myeongjo",serif;font-weight:800;font-size:26px;text-align:center;color:var(--acc)}
+.chk{display:flex;align-items:center;gap:10px;color:var(--ink);font-size:15px}
+.chk input{width:22px;height:22px;min-height:0;accent-color:var(--acc)}
+.acts{display:flex;flex-wrap:wrap;gap:10px;margin-top:18px;justify-content:space-between}
+.acts div{display:flex;gap:10px;flex-wrap:wrap}
+.pri{background:var(--acc);color:#fff;border-color:var(--acc);font-weight:600}
+.danger{color:var(--acc)}
+.danger.arm{background:var(--acc);color:#fff}
+#err{color:var(--acc);margin:10px 0 0}
+#err:empty{display:none}
+.vhead{display:grid;grid-template-columns:minmax(0,1fr) auto;gap:12px;align-items:start}
+.vhead .sc{font-family:"Nanum Myeongjo",serif;font-weight:800;font-size:52px;color:var(--acc);line-height:1}
+.facts{display:flex;flex-wrap:wrap;gap:6px;margin:10px 0 4px}
+.vbody{display:grid;grid-template-columns:minmax(0,1fr) 240px;gap:18px;margin-top:16px}
+@media(max-width:600px){.vbody{grid-template-columns:minmax(0,1fr)}.vbody svg{justify-self:center}}
+.vbody h4{margin:0 0 2px;font-size:14px;color:var(--mut);font-weight:600}
+.vbody p{margin:0 0 14px;white-space:pre-wrap}
+</style>
+<div id="ov" hidden>
+  <div class="sheet" role="dialog" aria-modal="true" aria-labelledby="ovT">
+    <div id="view" hidden></div>
+    
+  </div>
+</div>
+
+<script>
+{
+const $=s=>document.querySelector(s);
+const CATS=['싱글몰트','싱글 그레인','블렌디드 몰트','블렌디드','버번','라이','기타'];
+const AX=[['fruit','과일'],['floral','꽃·풀'],['sweet','단맛'],['spice','스파이스'],['oak','오크'],['peat','피트']];
+let notes=[],cat='전체',q='',sort='date',openId=null;
+const esc=s=>String(s??'').replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
+const TIERS=[[10,'인생 위스키'],[9,'탁월'],[8,'매우 좋음'],[7,'좋음'],[6,'무난, 아쉬움'],[5,'실망'],[4,'한 모금이 한계'],[3,'삼키기 힘듦'],[2,'코에서 거부'],[1,'마실 수 없음']];
+const tierOf=v=>{if(v==null||v==='')return null;v=+v;return TIERS.find(t=>v>=t[0])||TIERS[TIERS.length-1]};
+const fmtS=v=>v==null||v===''?'–':(+v).toFixed(2);
+const fmtDate=s=>{if(!s)return'';const [y,m,d]=s.split('-');return `${y}.${m}.${d}`};
+const ageTxt=a=>a&&(/^\d+$/.test(a)?a+'년':a);
+
+function radar(v,size,lab){
+  const n=AX.length,c=size/2,r=size/2-(lab?30:6);
+  const pt=(i,k)=>{const a=-Math.PI/2+i*2*Math.PI/n;return [(c+r*k*Math.cos(a)).toFixed(1),(c+r*k*Math.sin(a)).toFixed(1)]};
+  let s=`<svg width="${size}" height="${size}" viewBox="0 0 ${size} ${size}" role="img" aria-label="플레이버 그래프">`;
+  for(let g=1;g<=5;g++)s+=`<polygon points="${AX.map((_,i)=>pt(i,g/5).join(',')).join(' ')}" fill="none" stroke="var(--line)" stroke-width="1"/>`;
+  AX.forEach((_,i)=>{const [x,y]=pt(i,1);s+=`<line x1="${c}" y1="${c}" x2="${x}" y2="${y}" stroke="var(--line)"/>`});
+  const vals=AX.map(([k])=>Math.max(0,Math.min(5,+((v||{})[k])||0))/5);
+  s+=`<polygon points="${vals.map((k,i)=>pt(i,k).join(',')).join(' ')}" fill="var(--amb)" fill-opacity=".45" stroke="var(--amb)" stroke-width="2" stroke-linejoin="round"/>`;
+  if(lab)AX.forEach(([,l],i)=>{const [x,y]=pt(i,1.2);s+=`<text x="${x}" y="${+y+4}" text-anchor="middle" font-size="12" fill="var(--mut)">${l}</text>`});
+  return s+'</svg>';
+}
+
+$('#chips').innerHTML=['전체',...CATS].map(c=>`<button type="button" data-c="${c}" aria-pressed="${c==='전체'}">${c}</button>`).join('');
+
+function drawTiers(){const c={};notes.forEach(n=>{const t=tierOf(n.score);if(t)c[t[0]]=(c[t[0]]||0)+1});const m=Math.max(1,...Object.values(c));
+  document.querySelectorAll('#rub li').forEach(li=>{const k=+li.dataset.t,n=c[k]||0;li.querySelector('i').style.width=(n/m*100)+'%';li.querySelector('em').textContent=n?n+'잔':''})}
+
+function stats(){
+  $('#stN').textContent=notes.length;
+  const sc=notes.filter(n=>n.score!=null&&n.score!=='');
+  $('#stAvg').textContent=sc.length?(sc.reduce((a,n)=>a+(+n.score),0)/sc.length).toFixed(2):'–';
+  const top=[...sc].sort((a,b)=>b.score-a.score)[0];
+  $('#stTop').textContent=top?`${fmtS(top.score)} · ${top.name}`:'–';
+  drawTiers();
+}
+
+function visible(){
+  const s=q.toLowerCase();
+  let r=notes.filter(n=>(cat==='전체'||n.cat===cat)&&(!s||[n.name,n.dist,n.region,n.bottler,n.cask,n.nose,n.palate,n.finish,n.comment].join(' ').toLowerCase().includes(s)));
+  if(sort==='score')r.sort((a,b)=>(b.score??0)-(a.score??0));
+  else if(sort==='name')r.sort((a,b)=>String(a.name).localeCompare(String(b.name),'ko'));
+  else r.sort((a,b)=>String(b.date||'').localeCompare(String(a.date||''))||(b.created||0)-(a.created||0));
+  return r;
+}
+
+function render(){
+  stats();
+  const r=visible();
+  $('#empty').hidden=notes.length>0;
+  $('#list').innerHTML=r.map(n=>{
+    const sub=[n.dist,ageTxt(n.age),n.abv&&n.abv+'%'].filter(Boolean).map(esc).join(' · ');
+    const memo=n.comment||n.palate||n.nose||'';
+    return `<button type="button" class="card" data-id="${esc(n.id)}">
+      <div><h3>${esc(n.name)}</h3><div class="sub">${sub}</div><div class="sc">${esc(fmtS(n.score))}<small> /10</small></div><div class="tier">${esc(tierOf(n.score)?.[1]||'')}</div></div>
+      <div>${radar(n.flavor,92,false)}</div>
+      ${memo?`<p class="note">${esc(memo)}</p>`:''}
+      <div class="meta">${[n.cat,n.cask,n.status,fmtDate(n.date)].filter(Boolean).map(x=>`<span class="pill">${esc(x)}</span>`).join('')}</div>
+    </button>`}).join('');
+  if(notes.length&&!r.length)$('#list').innerHTML='<p style="color:var(--mut)">조건에 맞는 노트가 없어요.</p>';
+}
+
+function openView(id,push){
+  const n=notes.find(x=>x.id===id);if(!n)return;
+  openId=id;
+  const facts=[n.cat,n.dist,n.region,n.bottler,ageTxt(n.age),n.abv&&n.abv+'%',n.cask,n.color,n.status,fmtDate(n.date)].filter(Boolean);
+  const sec=[['향 (Nose)',n.nose],['맛 (Palate)',n.palate],['피니시 (Finish)',n.finish],['한줄평',n.comment]].filter(x=>x[1]);
+  $('#view').innerHTML=`<div class="sh"><span></span><button type="button" class="x">닫기</button></div>
+    <div class="vhead"><div><h2 id="ovT">${esc(n.name)}</h2><div class="facts">${facts.map(f=>`<span class="pill">${esc(f)}</span>`).join('')}</div></div><div><div class="sc">${esc(fmtS(n.score))}</div><div class="tier" style="text-align:end">${esc(tierOf(n.score)?.[1]||'')}</div></div></div>
+    <div class="vbody"><div>${sec.length?sec.map(([h,t])=>`<h4>${h}</h4><p>${esc(t)}</p>`).join(''):'<p style="color:var(--mut)">아직 적은 메모가 없어요.</p>'}</div><div>${radar(n.flavor,240,true)}</div></div>`;
+  $('#view').hidden=false;$('#ov').hidden=false;document.body.style.overflow='hidden';
+  if(push!==false&&location.hash!=='#'+id)history.pushState(null,'','#'+id);
+}
+function close(){$('#ov').hidden=true;openId=null;document.body.style.overflow='';if(location.hash)history.pushState(null,'',location.pathname+location.search)}
+
+$('#ov').addEventListener('click',e=>{if(e.target.id==='ov'||e.target.classList.contains('x'))close()});
+addEventListener('keydown',e=>{if(e.key==='Escape'&&!$('#ov').hidden)close()});
+addEventListener('popstate',()=>{const h=location.hash.slice(1);if(h&&notes.some(n=>n.id===h))openView(h,false);else{$('#ov').hidden=true;document.body.style.overflow=''}});
+$('#list').addEventListener('click',e=>{const c=e.target.closest('.card');if(c)openView(c.dataset.id)});
+$('#chips').addEventListener('click',e=>{const b=e.target.closest('button');if(!b)return;cat=b.dataset.c;document.querySelectorAll('#chips button').forEach(x=>x.setAttribute('aria-pressed',x===b));render()});
+$('#q').addEventListener('input',e=>{q=e.target.value;render()});
+$('#sort').addEventListener('change',e=>{sort=e.target.value;render()});
+
+fetch('notes.json',{cache:'no-cache'}).then(r=>{if(!r.ok)throw new Error(r.status);return r.json()}).then(d=>{
+  notes=Array.isArray(d)?d:[];$('#msg').textContent='';render();
+  const h=location.hash.slice(1);if(h)openView(h,false);
+}).catch(err=>{$('#msg').textContent='노트를 불러오지 못했어요 ('+err.message+'). notes.json이 index.html과 같은 폴더에 있는지 확인해 주세요.'});
+}
+</script>
+</body>
+</html>

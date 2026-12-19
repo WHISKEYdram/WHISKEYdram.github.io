@@ -1,0 +1,3 @@
+User-agent: *
+Allow: /
+Sitemap: https://whiskeydram.github.io/sitemap.xml
