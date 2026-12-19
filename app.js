@@ -2,7 +2,7 @@
 const $ = s => document.querySelector(s);
 const CATS = ['싱글몰트', '싱글 그레인', '블렌디드 몰트', '블렌디드', '버번', '라이', '기타'];
 const AX = [['fruit', '과일'], ['floral', '꽃·풀'], ['sweet', '단맛'], ['spice', '스파이스'], ['oak', '오크'], ['peat', '피트']];
-const F = ['name', 'dist', 'cat', 'region', 'bottler', 'age', 'abv', 'cask', 'date', 'nose', 'palate', 'finish', 'comment', 'author'];
+const F = ['name', 'en', 'dist', 'cat', 'region', 'bottler', 'age', 'abv', 'cask', 'date', 'nose', 'palate', 'finish', 'comment', 'author'];
 const OWNER_HASH = '3dfd2d0b4895e91f4136fd413df5e7ef294d5ec883716e432496730c2ff05cbf';
 const firebaseConfig = {
   apiKey: 'AIzaSyABXe1I9DuEw0AVq-SKYM-bEtsvllp1QNU',
@@ -64,7 +64,7 @@ function stats() {
 }
 function visible() {
   const s = q.toLowerCase();
-  let r = all().filter(n => inSrc(n) && (cat === '전체' || n.cat === cat) && (!s || [n.name, n.dist, n.region, n.bottler, n.cask, n.nose, n.palate, n.finish, n.comment, n.author].join(' ').toLowerCase().includes(s)));
+  let r = all().filter(n => inSrc(n) && (cat === '전체' || n.cat === cat) && (!s || [n.name, n.en, n.dist, n.region, n.bottler, n.cask, n.nose, n.palate, n.finish, n.comment, n.author].join(' ').toLowerCase().includes(s)));
   if (sort === 'score') r.sort((a, b) => (b.score ?? 0) - (a.score ?? 0));
   else if (sort === 'name') r.sort((a, b) => String(a.name).localeCompare(String(b.name), 'ko'));
   else r.sort((a, b) => String(b.date || '').localeCompare(String(a.date || '')) || (b.created || 0) - (a.created || 0));
@@ -97,9 +97,9 @@ function openView(id, push) {
   const sec = [['향 (Nose)', n.nose], ['맛 (Palate)', n.palate], ['피니시 (Finish)', n.finish], ['한줄평·코멘트', n.comment]].filter(x => x[1]);
   const acts = canEdit(n) || canDelete(n) ? `<div class="acts"><div>${canDelete(n) ? '<button type="button" class="danger" id="vdel">삭제</button>' : ''}</div><div>${canEdit(n) ? '<button type="button" class="pri" id="edit">수정</button>' : ''}</div></div>` : '';
   $('#view').innerHTML = `<div class="sh"><span>${byLine(n)}</span><button type="button" class="x">닫기</button></div>
-    <div class="vhead"><div><h2 id="ovT">${esc(n.name)}</h2><div class="facts">${facts.map(f => `<span class="pill">${esc(f)}</span>`).join('')}</div></div><div><div class="sc">${esc(fmtS(n.score))}</div><div class="tier" style="text-align:end">${esc(tierOf(n.score)?.[1] || '')}</div></div></div>
+    <div class="vhead"><div><h2 id="ovT">${esc(n.name)}</h2>${n.guest && n.en ? `<p style="margin:4px 0 0;color:var(--mut)">${esc(n.en)}</p>` : ''}<div class="facts">${facts.map(f => `<span class="pill">${esc(f)}</span>`).join('')}</div></div><div><div class="sc">${esc(fmtS(n.score))}</div><div class="tier" style="text-align:end">${esc(tierOf(n.score)?.[1] || '')}</div></div></div>
     <div class="vbody"><div>${sec.length ? sec.map(([h, t]) => `<h4>${h}</h4><p>${esc(t)}</p>`).join('') : '<p style="color:var(--mut)">아직 적은 메모가 없어요.</p>'}</div><div>${radar(n.flavor, 240, true)}</div></div>
-    <p><a class="wbl" href="https://www.whiskybase.com/search?q=${encodeURIComponent(n.name)}" target="_blank" rel="noopener">Whiskybase에서 찾기 ↗</a></p>
+    <p><a class="wbl" href="https://www.whiskybase.com/search?q=${encodeURIComponent(n.en || n.name)}" target="_blank" rel="noopener">Whiskybase에서 찾기 ↗</a></p>
     ${acts}<p id="verr" style="color:var(--acc)"></p>`;
   armed = false;
   $('#view').hidden = false; $('#form').hidden = true; $('#ov').hidden = false; document.body.style.overflow = 'hidden';
