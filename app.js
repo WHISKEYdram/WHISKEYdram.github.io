@@ -78,12 +78,13 @@ function render() {
   $('#list').innerHTML = r.map(n => {
     const sub = [n.dist, ageTxt(n.age), n.abv && n.abv + '%'].filter(Boolean).map(esc).join(' · ');
     const memo = n.comment || n.palate || n.nose || '';
-    return `<button type="button" class="card" data-id="${esc(n.id)}">
+    const open = n.guest ? `<button type="button" class="card" data-id="${esc(n.id)}">` : `<a class="card" href="w/${encodeURIComponent(n.slug)}/">`;
+    return `${open}
       <div><h3>${esc(n.name)}</h3><div class="sub">${sub}</div><div class="sc">${esc(fmtS(n.score))}<small> /10</small></div><div class="tier">${esc(tierOf(n.score)?.[1] || '')}</div></div>
       <div>${radar(n.flavor, 92, false)}</div>
       ${memo ? `<p class="note">${esc(memo)}</p>` : ''}
       <div class="meta">${byLine(n)}${[n.cat, n.cask, fmtDate(n.date)].filter(Boolean).map(x => `<span class="pill">${esc(x)}</span>`).join('')}</div>
-    </button>`;
+    ${n.guest ? '</button>' : '</a>'}`;
   }).join('');
 }
 const canEdit = n => n && n.guest && user && n.uid === user.uid;
@@ -98,6 +99,7 @@ function openView(id, push) {
   $('#view').innerHTML = `<div class="sh"><span>${byLine(n)}</span><button type="button" class="x">닫기</button></div>
     <div class="vhead"><div><h2 id="ovT">${esc(n.name)}</h2><div class="facts">${facts.map(f => `<span class="pill">${esc(f)}</span>`).join('')}</div></div><div><div class="sc">${esc(fmtS(n.score))}</div><div class="tier" style="text-align:end">${esc(tierOf(n.score)?.[1] || '')}</div></div></div>
     <div class="vbody"><div>${sec.length ? sec.map(([h, t]) => `<h4>${h}</h4><p>${esc(t)}</p>`).join('') : '<p style="color:var(--mut)">아직 적은 메모가 없어요.</p>'}</div><div>${radar(n.flavor, 240, true)}</div></div>
+    <p><a class="wbl" href="https://www.whiskybase.com/search?q=${encodeURIComponent(n.name)}" target="_blank" rel="noopener">Whiskybase에서 찾기 ↗</a></p>
     ${acts}<p id="verr" style="color:var(--acc)"></p>`;
   armed = false;
   $('#view').hidden = false; $('#form').hidden = true; $('#ov').hidden = false; document.body.style.overflow = 'hidden';
@@ -195,7 +197,10 @@ if (inApp) $('#inapp').hidden = false;
 fetch('notes.json', { cache: 'no-cache' }).then(r => { if (!r.ok) throw new Error(r.status); return r.json(); }).then(d => {
   ownerNotes = (Array.isArray(d) ? d : []).map(n => ({ ...n, guest: false }));
   $('#msg').textContent = ''; render();
-  const h = location.hash.slice(1); if (h) openView(h, false);
+  const h = location.hash.slice(1);
+  const own = ownerNotes.find(n => n.id === h);
+  if (own) location.replace('w/' + encodeURIComponent(own.slug) + '/');
+  else if (h && h !== 'rubric') openView(h, false);
 }).catch(err => { $('#msg').textContent = '노트를 불러오지 못했어요 (' + err.message + ').'; });
 
 async function sha256(t) {
