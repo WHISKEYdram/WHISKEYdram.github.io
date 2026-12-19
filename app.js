@@ -14,7 +14,7 @@ const firebaseConfig = {
 };
 
 let ownerNotes = [], guestNotes = [], cat = '전체', src = 'all', q = '', sort = 'date', openId = null, editId = null, armed = false;
-let fb = null, user = null, isOwner = false;
+let fb = null, user = null, isOwner = false, banned = new Map();
 
 const esc = s => String(s ?? '').replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
 const TIERS = [[10, '인생 위스키'], [9, '탁월'], [8, '매우 좋음'], [7, '좋음'], [6, '무난, 아쉬움'], [5, '실망'], [4, '한 모금이 한계'], [3, '삼키기 힘듦'], [2, '코에서 거부'], [1, '마실 수 없음']];
@@ -23,7 +23,7 @@ const fmtS = v => v == null || v === '' ? '–' : (+v).toFixed(2);
 const fmtDate = s => { if (!s) return ''; const [y, m, d] = s.split('-'); return `${y}.${m}.${d}`; };
 const ageTxt = a => a && (/^\d+$/.test(a) ? a + '년' : a);
 const today = () => { const d = new Date(); return d.getFullYear() + '-' + String(d.getMonth() + 1).padStart(2, '0') + '-' + String(d.getDate()).padStart(2, '0'); };
-const all = () => [...ownerNotes, ...guestNotes];
+const all = () => [...ownerNotes, ...guestNotes.filter(n => !banned.has(n.uid))];
 
 function radar(v, size, lab) {
   const n = AX.length, c = size / 2, r = size / 2 - (lab ? 30 : 6);
@@ -95,7 +95,8 @@ function openView(id, push) {
   openId = id;
   const facts = [n.cat, n.dist, n.region, n.bottler, ageTxt(n.age), n.abv && n.abv + '%', n.cask, n.color, fmtDate(n.date)].filter(Boolean);
   const sec = [['향 (Nose)', n.nose], ['맛 (Palate)', n.palate], ['피니시 (Finish)', n.finish], ['한줄평·코멘트', n.comment]].filter(x => x[1]);
-  const acts = canEdit(n) || canDelete(n) ? `<div class="acts"><div>${canDelete(n) ? '<button type="button" class="danger" id="vdel">삭제</button>' : ''}</div><div>${canEdit(n) ? '<button type="button" class="pri" id="edit">수정</button>' : ''}</div></div>` : '';
+  const canBan = n.guest && isOwner && user && n.uid !== user.uid;
+  const acts = canEdit(n) || canDelete(n) ? `<div class="acts"><div>${canDelete(n) ? '<button type="button" class="danger" id="vdel">삭제</button>' : ''}${canBan ? ' <button type="button" class="danger" id="vban">작성자 차단</button>' : ''}</div><div>${canEdit(n) ? '<button type="button" class="pri" id="edit">수정</button>' : ''}</div></div>` : '';
   $('#view').innerHTML = `<div class="sh"><span>${byLine(n)}</span><button type="button" class="x">닫기</button></div>
     <div class="vhead"><div><h2 id="ovT">${esc(n.name)}</h2>${n.guest && n.en ? `<p style="margin:4px 0 0;color:var(--mut)">${esc(n.en)}</p>` : ''}<div class="facts">${facts.map(f => `<span class="pill">${esc(f)}</span>`).join('')}</div></div><div><div class="sc">${esc(fmtS(n.score))}</div><div class="tier" style="text-align:end">${esc(tierOf(n.score)?.[1] || '')}</div></div></div>
     <div class="vbody"><div>${sec.length ? sec.map(([h, t]) => `<h4>${h}</h4><p>${esc(t)}</p>`).join('') : '<p style="color:var(--mut)">아직 적은 메모가 없어요.</p>'}</div><div>${radar(n.flavor, 240, true)}</div></div>
@@ -105,6 +106,15 @@ function openView(id, push) {
   $('#view').hidden = false; $('#form').hidden = true; $('#ov').hidden = false; document.body.style.overflow = 'hidden';
   if (push !== false && location.hash !== '#' + id) history.pushState(null, '', '#' + id);
 }
+function openBans() {
+  const rows = [...banned.entries()].map(([uid, b]) => `<li style="display:flex;justify-content:space-between;align-items:center;gap:8px;padding:8px 0;border-bottom:1px solid var(--line)"><span>${esc(b.author || '(이름 없음)')}</span><button type="button" data-unban="${esc(uid)}">차단 해제</button></li>`).join('');
+  $('#view').innerHTML = `<div class="sh"><span>차단한 방문자</span><button type="button" class="x">닫기</button></div>
+  <h2 id="ovT">차단 목록</h2><p style="color:var(--mut)">차단한 사람은 새 노트를 쓸 수 없고, 쓴 노트도 사이트에서 보이지 않아요. 해제하면 다시 보여요.</p>
+  ${rows ? `<ul style="list-style:none;padding:0;margin:0">${rows}</ul>` : '<p>차단한 방문자가 없어요.</p>'}<p id="verr" style="color:var(--acc)"></p>`;
+  openId = null; $('#view').hidden = false; $('#form').hidden = true; $('#ov').hidden = false; document.body.style.overflow = 'hidden';
+}
+$('#bans').addEventListener('click', openBans);
+
 function close() {
   $('#ov').hidden = true; openId = null; editId = null; document.body.style.overflow = '';
   if (location.hash) history.pushState(null, '', location.pathname + location.search);
@@ -145,6 +155,18 @@ function readForm() {
 $('#ov').addEventListener('click', async e => {
   if (e.target.id === 'ov' || e.target.classList.contains('x')) return close();
   if (e.target.id === 'edit') return openEdit(openId);
+  if (e.target.id === 'vban') {
+    const n = guestNotes.find(x => x.id === openId); if (!n) return;
+    if (!armed) { armed = true; e.target.textContent = `'${n.author}' 차단할까요?`; e.target.classList.add('arm'); return; }
+    try { await fb.setDoc(fb.doc(fb.db, 'banned', n.uid), { author: String(n.author || '').slice(0, 30), at: fb.serverTimestamp() }); close(); }
+    catch (err) { $('#verr').textContent = '차단하지 못했어요: ' + (err?.message || err); }
+    return;
+  }
+  if (e.target.dataset.unban) {
+    try { await fb.deleteDoc(fb.doc(fb.db, 'banned', e.target.dataset.unban)); }
+    catch (err) { $('#verr').textContent = '해제하지 못했어요: ' + (err?.message || err); }
+    return;
+  }
   if (e.target.id === 'vdel') {
     if (!armed) { armed = true; e.target.textContent = '정말 삭제할까요?'; e.target.classList.add('arm'); return; }
     try { await fb.deleteDoc(fb.doc(fb.db, 'notes', openId.slice(2))); close(); }
@@ -161,7 +183,7 @@ $('#sort').addEventListener('change', e => { sort = e.target.value; render(); })
 $('#sliders').addEventListener('input', drawFormRadar);
 $('#f-score').addEventListener('input', e => { $('#f-scoren').value = e.target.value; showTier(); });
 $('#f-scoren').addEventListener('input', e => { $('#f-score').value = e.target.value; showTier(); });
-$('#new').addEventListener('click', () => openEdit(null));
+$('#new').addEventListener('click', () => { if (user && banned.has(user.uid)) { alert('이 계정은 노트를 쓸 수 없어요.'); return; } openEdit(null); });
 $('#copyUrl').addEventListener('click', async e => { try { await navigator.clipboard.writeText(location.href); e.target.textContent = '복사됨'; } catch (err) { e.target.textContent = location.href; } });
 
 $('#form').addEventListener('submit', async e => {
@@ -232,12 +254,17 @@ async function sha256(t) {
     A.onAuthStateChanged(auth, async u => {
       user = u;
       isOwner = !!(u && u.email && u.emailVerified && await sha256(u.email.toLowerCase()) === OWNER_HASH);
-      $('#login').hidden = !!u; $('#new').hidden = !u; $('#logout').hidden = !u; $('#who').hidden = !u; $('#mineChip').hidden = !u;
+      $('#login').hidden = !!u; $('#new').hidden = !u; $('#logout').hidden = !u; $('#who').hidden = !u; $('#mineChip').hidden = !u; $('#bans').hidden = !isOwner;
       $('#who').textContent = u ? (isOwner ? '주인장으로 로그인됨' : `${u.displayName || '방문자'} 님`) : '';
       if (!u && src === 'mine') { src = 'all'; document.querySelectorAll('#src button').forEach(x => x.setAttribute('aria-pressed', x.dataset.s === 'all')); }
       render();
       if (openId && !$('#view').hidden) openView(openId, false);
     });
+    S.onSnapshot(S.collection(db, 'banned'), snap => {
+      banned = new Map(snap.docs.map(d => [d.id, d.data()]));
+      render();
+      if (!$('#ov').hidden && !$('#view').hidden && $('#ovT')?.textContent === '차단 목록') openBans();
+    }, err => console.warn(err));
     S.onSnapshot(S.query(S.collection(db, 'notes'), S.orderBy('createdAt', 'desc'), S.limit(1000)), snap => {
       guestNotes = snap.docs.map(d => { const x = d.data(); return { ...x, id: 'u:' + d.id, guest: true, created: x.createdAt?.toMillis?.() ?? Date.now() }; });
       render();
