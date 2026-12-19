@@ -168,6 +168,15 @@ def main():
     out = os.path.join(ROOT, 'w')
     if os.path.isdir(out):
         shutil.rmtree(out)
+    used = set()
+    for n in notes:
+        if not n.get('slug'):
+            base = re.sub(r'[^a-z0-9]+', '-', str(n.get('en') or '').lower()).strip('-') or str(n.get('id'))
+            s, i = base, 2
+            while s in used or any(m.get('slug') == s for m in notes if m is not n):
+                s, i = f'{base}-{i}', i + 1
+            n['slug'] = s
+        used.add(n['slug'])
     order = sorted(notes, key=lambda n: (str(n.get('date') or ''), n.get('created') or 0), reverse=True)
     for i, n in enumerate(order):
         d = os.path.join(out, n['slug'])
