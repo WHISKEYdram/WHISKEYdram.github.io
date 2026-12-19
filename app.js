@@ -14,7 +14,7 @@ const firebaseConfig = {
 };
 
 let ownerNotes = [], guestNotes = [], cat = '전체', src = 'all', q = '', sort = 'date', openId = null, editId = null, armed = false;
-let fb = null, user = null, isOwner = false, banned = new Map();
+let fb = null, user = null, isOwner = false, banned = new Map(), resubscribe = null;
 
 const esc = s => String(s ?? '').replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
 const TIERS = [[10, '인생 위스키'], [9, '탁월'], [8, '매우 좋음'], [7, '좋음'], [6, '무난, 아쉬움'], [5, '실망'], [4, '한 모금이 한계'], [3, '삼키기 힘듦'], [2, '코에서 거부'], [1, '마실 수 없음']];
@@ -56,11 +56,11 @@ function drawTiers(list) {
 function stats() {
   const list = all().filter(inSrc);
   $('#stN').textContent = list.length;
-  const sc = list.filter(n => n.score != null && n.score !== '');
+  const sc = ownerNotes.filter(n => n.score != null && n.score !== '');
   $('#stAvg').textContent = sc.length ? (sc.reduce((a, n) => a + (+n.score), 0) / sc.length).toFixed(2) : '–';
   const top = [...sc].sort((a, b) => b.score - a.score)[0];
   $('#stTop').textContent = top ? `${fmtS(top.score)} · ${top.name}` : '–';
-  drawTiers(list);
+  drawTiers(ownerNotes);
 }
 function visible() {
   const s = q.toLowerCase();
@@ -71,7 +71,10 @@ function visible() {
   return r;
 }
 const byLine = n => n.guest ? `<span class="by">${esc(n.author || '방문자')}</span>` : '<span class="by">주인장</span>';
+let whoBase = '';
+function toast(t) { const el = $('#toast'); el.textContent = t; el.hidden = false; clearTimeout(toast.t); toast.t = setTimeout(() => el.hidden = true, 4000); }
 function render() {
+  if (isOwner) { const w = guestNotes.filter(n => !n.approved).length; $('#who').textContent = whoBase + (w ? ` · 승인 대기 ${w}개` : ''); }
   stats();
   const r = visible();
   $('#empty').hidden = r.length > 0;
@@ -83,7 +86,7 @@ function render() {
       <div><h3>${esc(n.name)}</h3><div class="sub">${sub}</div><div class="sc">${esc(fmtS(n.score))}<small> /10</small></div><div class="tier">${esc(tierOf(n.score)?.[1] || '')}</div></div>
       <div>${radar(n.flavor, 92, false)}</div>
       ${memo ? `<p class="note">${esc(memo)}</p>` : ''}
-      <div class="meta">${byLine(n)}${[n.cat, n.cask, fmtDate(n.date)].filter(Boolean).map(x => `<span class="pill">${esc(x)}</span>`).join('')}</div>
+      <div class="meta">${byLine(n)}${n.guest && !n.approved ? '<span class="pill wait">승인 대기</span>' : ''}${[n.cat, n.cask, fmtDate(n.date)].filter(Boolean).map(x => `<span class="pill">${esc(x)}</span>`).join('')}</div>
     ${n.guest ? '</button>' : '</a>'}`;
   }).join('');
 }
@@ -96,12 +99,14 @@ function openView(id, push) {
   const facts = [n.cat, n.dist, n.region, n.bottler, ageTxt(n.age), n.abv && n.abv + '%', n.cask, n.color, fmtDate(n.date)].filter(Boolean);
   const sec = [['향 (Nose)', n.nose], ['맛 (Palate)', n.palate], ['피니시 (Finish)', n.finish], ['한줄평·코멘트', n.comment]].filter(x => x[1]);
   const canBan = n.guest && isOwner && user && n.uid !== user.uid;
-  const acts = canEdit(n) || canDelete(n) ? `<div class="acts"><div>${canDelete(n) ? '<button type="button" class="danger" id="vdel">삭제</button>' : ''}${canBan ? ' <button type="button" class="danger" id="vban">작성자 차단</button>' : ''}</div><div>${canEdit(n) ? '<button type="button" class="pri" id="edit">수정</button>' : ''}</div></div>` : '';
+  const canApprove = n.guest && isOwner;
+  const acts = canEdit(n) || canDelete(n) ? `<div class="acts"><div>${canDelete(n) ? '<button type="button" class="danger" id="vdel">삭제</button>' : ''}${canBan ? ' <button type="button" class="danger" id="vban">작성자 차단</button>' : ''}</div><div>${canApprove ? (n.approved ? '<button type="button" id="vunapp">승인 취소</button> ' : '<button type="button" class="pri" id="vapp">승인</button> ') : ''}${canEdit(n) ? '<button type="button" class="pri" id="edit">수정</button>' : ''}</div></div>` : '';
+  const waitMsg = n.guest && !n.approved ? `<p class="waitmsg">${isOwner ? '아직 승인하지 않은 노트예요. 승인하면 모두에게 보여요.' : '주인장이 확인하면 모두에게 보여요. 지금은 나와 주인장만 볼 수 있어요.'}</p>` : '';
   $('#view').innerHTML = `<div class="sh"><span>${byLine(n)}</span><button type="button" class="x">닫기</button></div>
     <div class="vhead"><div><h2 id="ovT">${esc(n.name)}</h2>${n.guest && n.en ? `<p style="margin:4px 0 0;color:var(--mut)">${esc(n.en)}</p>` : ''}<div class="facts">${facts.map(f => `<span class="pill">${esc(f)}</span>`).join('')}</div></div><div><div class="sc">${esc(fmtS(n.score))}</div><div class="tier" style="text-align:end">${esc(tierOf(n.score)?.[1] || '')}</div></div></div>
     <div class="vbody"><div>${sec.length ? sec.map(([h, t]) => `<h4>${h}</h4><p>${esc(t)}</p>`).join('') : '<p style="color:var(--mut)">아직 적은 메모가 없어요.</p>'}</div><div>${radar(n.flavor, 240, true)}</div></div>
     <p><a class="wbl" href="https://www.whiskybase.com/search?q=${encodeURIComponent(n.en || n.name)}" target="_blank" rel="noopener">Whiskybase에서 찾기 ↗</a></p>
-    ${acts}<p id="verr" style="color:var(--acc)"></p>`;
+    ${waitMsg}${acts}<p id="verr" style="color:var(--acc)"></p>`;
   armed = false;
   $('#view').hidden = false; $('#form').hidden = true; $('#ov').hidden = false; document.body.style.overflow = 'hidden';
   if (push !== false && location.hash !== '#' + id) history.pushState(null, '', '#' + id);
@@ -155,6 +160,11 @@ function readForm() {
 $('#ov').addEventListener('click', async e => {
   if (e.target.id === 'ov' || e.target.classList.contains('x')) return close();
   if (e.target.id === 'edit') return openEdit(openId);
+  if (e.target.id === 'vapp' || e.target.id === 'vunapp') {
+    try { await fb.updateDoc(fb.doc(fb.db, 'notes', openId.slice(2)), { approved: e.target.id === 'vapp' }); }
+    catch (err) { $('#verr').textContent = '바꾸지 못했어요: ' + (err?.message || err); }
+    return;
+  }
   if (e.target.id === 'vban') {
     const n = guestNotes.find(x => x.id === openId); if (!n) return;
     if (!armed) { armed = true; e.target.textContent = `'${n.author}' 차단할까요?`; e.target.classList.add('arm'); return; }
@@ -197,11 +207,12 @@ $('#form').addEventListener('submit', async e => {
   try {
     if (editId) {
       const old = guestNotes.find(x => x.id === editId);
-      await fb.setDoc(fb.doc(fb.db, 'notes', editId.slice(2)), { ...o, uid: user.uid, createdAt: old.createdAt, updatedAt: fb.serverTimestamp() });
+      await fb.setDoc(fb.doc(fb.db, 'notes', editId.slice(2)), { ...o, approved: isOwner, uid: user.uid, createdAt: old.createdAt, updatedAt: fb.serverTimestamp() });
     } else {
-      await fb.addDoc(fb.collection(fb.db, 'notes'), { ...o, uid: user.uid, createdAt: fb.serverTimestamp(), updatedAt: fb.serverTimestamp() });
+      await fb.addDoc(fb.collection(fb.db, 'notes'), { ...o, approved: isOwner, uid: user.uid, createdAt: fb.serverTimestamp(), updatedAt: fb.serverTimestamp() });
     }
     close();
+    if (!isOwner) toast('저장했어요. 주인장이 확인하면 모두에게 보여요.');
   } catch (err) { $('#err').textContent = '저장하지 못했어요: ' + (err?.message || err); }
   finally { $('#save').disabled = false; $('#save').textContent = '저장'; }
 });
@@ -237,7 +248,7 @@ async function sha256(t) {
     const app = initializeApp(firebaseConfig);
     const auth = A.getAuth(app);
     const db = S.getFirestore(app);
-    fb = { db, doc: S.doc, setDoc: S.setDoc, addDoc: S.addDoc, deleteDoc: S.deleteDoc, collection: S.collection, serverTimestamp: S.serverTimestamp };
+    fb = { db, doc: S.doc, setDoc: S.setDoc, updateDoc: S.updateDoc, addDoc: S.addDoc, deleteDoc: S.deleteDoc, collection: S.collection, serverTimestamp: S.serverTimestamp };
     const provider = new A.GoogleAuthProvider();
     provider.setCustomParameters({ prompt: 'select_account' });
     $('#login').disabled = false;
@@ -256,7 +267,9 @@ async function sha256(t) {
       isOwner = !!(u && u.email && u.emailVerified && await sha256(u.email.toLowerCase()) === OWNER_HASH);
       $('#login').hidden = !!u; $('#new').hidden = !u; $('#logout').hidden = !u; $('#who').hidden = !u; $('#mineChip').hidden = !u; $('#bans').hidden = !isOwner;
       $('#who').textContent = u ? (isOwner ? '주인장으로 로그인됨' : `${u.displayName || '방문자'} 님`) : '';
+      whoBase = $('#who').textContent;
       if (!u && src === 'mine') { src = 'all'; document.querySelectorAll('#src button').forEach(x => x.setAttribute('aria-pressed', x.dataset.s === 'all')); }
+      if (resubscribe) resubscribe();
       render();
       if (openId && !$('#view').hidden) openView(openId, false);
     });
@@ -265,11 +278,31 @@ async function sha256(t) {
       render();
       if (!$('#ov').hidden && !$('#view').hidden && $('#ovT')?.textContent === '차단 목록') openBans();
     }, err => console.warn(err));
-    S.onSnapshot(S.query(S.collection(db, 'notes'), S.orderBy('createdAt', 'desc'), S.limit(1000)), snap => {
-      guestNotes = snap.docs.map(d => { const x = d.data(); return { ...x, id: 'u:' + d.id, guest: true, created: x.createdAt?.toMillis?.() ?? Date.now() }; });
+    const parts = {}; let subs = [];
+    const merge = () => {
+      const m = new Map();
+      Object.values(parts).forEach(arr => arr.forEach(n => m.set(n.id, n)));
+      guestNotes = [...m.values()];
       render();
-      const h = location.hash.slice(1); if (h && !openId && guestNotes.some(n => n.id === h)) openView(h, false);
-    }, err => { console.warn(err); });
+      const h = location.hash.slice(1);
+      if (h && !openId && guestNotes.some(n => n.id === h)) openView(h, false);
+      else if (openId && !$('#view').hidden && guestNotes.some(n => n.id === openId)) openView(openId, false);
+    };
+    const listen = (key, q) => subs.push(S.onSnapshot(q, snap => {
+      parts[key] = snap.docs.map(d => { const x = d.data(); return { ...x, id: 'u:' + d.id, guest: true, created: x.createdAt?.toMillis?.() ?? Date.now() }; });
+      merge();
+    }, err => console.warn(key, err)));
+    resubscribe = () => {
+      subs.forEach(u => u()); subs = []; Object.keys(parts).forEach(k => delete parts[k]);
+      const col = S.collection(db, 'notes');
+      if (isOwner) listen('all', S.query(col, S.limit(1000)));
+      else {
+        listen('pub', S.query(col, S.where('approved', '==', true), S.limit(1000)));
+        if (user) listen('mine', S.query(col, S.where('uid', '==', user.uid), S.limit(200)));
+      }
+      merge();
+    };
+    resubscribe();
   } catch (err) {
     console.warn(err);
     $('#login').textContent = '로그인을 불러오지 못했어요';

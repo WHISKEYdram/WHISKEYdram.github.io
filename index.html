@@ -52,7 +52,7 @@ header p{margin:6px 0 0;opacity:.85}
     <div class="top">
       <div>
         <h1>위스키 시음 노트</h1>
-        <p id="sub">마신 잔마다 남긴 향, 맛, 피니시와 점수. 구글로 로그인하면 누구나 자기 노트를 올릴 수 있어요.</p>
+        <p id="sub">마신 잔마다 남긴 향, 맛, 피니시와 점수. 구글로 로그인하면 누구나 자기 노트를 올릴 수 있어요. 방문자 노트는 주인장이 확인한 뒤 보여요.</p>
       </div>
       <div id="auth">
         <span id="who" hidden></span>
@@ -116,6 +116,9 @@ main{padding-block:20px 60px}
 .card .meta{grid-column:1/-1;display:flex;flex-wrap:wrap;gap:6px;font-size:13px;color:var(--mut)}
 .pill{border:1px solid var(--line);border-radius:999px;padding:1px 9px}
 .by{color:var(--amb);font-weight:600}
+.pill.wait{border-color:var(--acc);color:var(--acc)}
+.waitmsg{color:var(--acc);font-size:.92em}
+#toast{position:fixed;left:50%;bottom:20px;transform:translateX(-50%);background:#2a1a12;color:#fff;padding:10px 16px;border-radius:12px;z-index:99;max-width:90vw;font-size:.95em}
 .wbl{display:inline-flex;align-items:center;min-height:44px;padding:0 16px;border-radius:10px;background:var(--ink);color:var(--bg);text-decoration:none;font-weight:600}
 .empty{text-align:center;padding:40px 16px;display:grid;justify-items:center;gap:10px}
 .empty svg{width:min(220px,60vw);height:auto}
@@ -256,5 +259,6 @@ legend{padding:0 6px;font-weight:600}
 </div>
 
 <script type="module" src="app.js"></script>
+<div id="toast" role="status" hidden></div>
 </body>
 </html>
